@@ -1,12 +1,17 @@
 version: '3.8'
 
+networks:
+  internal:
+    name: internal
+  traefik_public:
+    name: traefik_public
+    external: true
+
 services:
   orchestrator:
     build:
       context: ./orchestrator
-    container_name: orchestrator
-    ports:
-      - "${PORT_ORCHESTRATOR_API}:${PORT_ORCHESTRATOR_API}"
+    container_name: metadata-extractor
     environment:
       - SERVICE_PORT=${PORT_ORCHESTRATOR_API}
       - SERVICE_TOKEN=${ORCHESTRATOR_TOKEN}
@@ -23,6 +28,24 @@ services:
       - SUBJECT_IDENTIFIER_PATH_VECTORIZER=${SUBJECT_IDENTIFIER_PATH_VECTORIZER}
       - SUBJECT_IDENTIFIER_PATH_LABEL_ENCODER=${SUBJECT_IDENTIFIER_PATH_LABEL_ENCODER}
       - TFIDF_VECTORIZER_PATH=app/models/tfidf_vectorizer.pkl
+    networks:
+      - internal
+      - traefik_public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik_public"
+      - "traefik.http.routers.metadata-extractor.rule=Host(`metadata-extractor.prebi.lo`)"
+      - "traefik.http.routers.metadata-extractor.entrypoints=websecure"
+      - "traefik.http.routers.metadata-extractor.middlewares=api-original-uri@file,authentik-api@file"
+      - "traefik.http.routers.metadata-extractor.tls=true"
+      - "traefik.http.routers.metadata-extractor.priority=10"
+      - "traefik.http.services.metadata-extractor.loadbalancer.server.port=${PORT_ORCHESTRATOR_API}"
+      # Router libre de SSO para Healthcheck
+      - "traefik.http.routers.metadata-extractor-health.rule=Host(`metadata-extractor.prebi.lo`) && (PathPrefix(`/health`))"
+      - "traefik.http.routers.metadata-extractor-health.entrypoints=websecure"
+      - "traefik.http.routers.metadata-extractor-health.tls=true"
+      - "traefik.http.routers.metadata-extractor-health.service=metadata-extractor"
+      - "traefik.http.routers.metadata-extractor-health.priority=100"
     depends_on:
       - extractor_service
       - llm_service_led
@@ -31,18 +54,16 @@ services:
     build:
       context: ./extractor_service
     container_name: extractor_service
-    ports:
-      - "${PORT_EXTRACTOR_API}:${PORT_EXTRACTOR_API}"
     environment:
       - SERVICE_PORT=${PORT_EXTRACTOR_API}
       - SERVICE_TOKEN=${EXTRACTOR_TOKEN}
+    networks:
+      - internal
 
   llm_service_led:
     build:
       context: ./llm_service
     container_name: llm_service_led
-    ports:
-      - "${PORT_LLM_LED_API}:${PORT_LLM_LED_API}"
     environment:
       - SERVICE_PORT=${PORT_LLM_LED_API}
       - SERVICE_TOKEN=${LLM_LED_TOKEN}
@@ -58,13 +79,13 @@ services:
       - QUANTIZATION=${QUANTIZATION_SERVICE1}
     volumes:
       - ./models:/models
+    networks:
+      - internal
 
   llm_service_qwen:
     build:
       context: ./llm_service
     container_name: llm_service_qwen
-    ports:
-      - "${PORT_LLM_QWEN_API}:${PORT_LLM_QWEN_API}"
     environment:
       - SERVICE_PORT=${PORT_LLM_QWEN_API}
       - SERVICE_TOKEN=${LLM_DEEPANALYZE_TOKEN}
@@ -74,6 +95,8 @@ services:
       - OLLAMA_HOST_URL=${OLLAMA_HOST_URL}
     profiles:
       - qwen
+    networks:
+      - internal
 
   # ---------------------------------------------------------------------------
   # MCP Servers
@@ -94,6 +117,8 @@ services:
       - /home/santi/Documentos/LangGraph/Modulo-Marta/mcps/minio_mcp/Downloads:/home/santi/Documentos/LangGraph/Modulo-Marta/mcps/minio_mcp/Downloads:ro
     depends_on:
       - orchestrator
+    networks:
+      - internal
 
   mcp_extractor:
     build:
@@ -107,6 +132,8 @@ services:
       - EXTRACTOR_TOKEN=${EXTRACTOR_TOKEN}
     depends_on:
       - extractor_service
+    networks:
+      - internal
 
   mcp_llm_led:
     build:
@@ -120,3 +147,5 @@ services:
       - LLM_LED_TOKEN=${LLM_LED_TOKEN}
     depends_on:
       - llm_service_led
+    networks:
+      - internal

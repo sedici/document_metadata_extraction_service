@@ -1,6 +1,5 @@
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from app.service.reader_strategy import Reader
-from app.middleware.security import verify_bearer_token
 from fastapi import Depends
 from fastapi.responses import JSONResponse
 import os
@@ -39,12 +38,12 @@ async def root():
     return {"message-info": "server is up"}
 
 
-@router.get("/test-integration", dependencies=[Depends(verify_bearer_token)])
+@router.get("/test-integration")
 async def test_integration():
     return {"message": "Integration tests passed"}
 
 
-@router.post("/extract", dependencies=[Depends(verify_bearer_token)])
+@router.post("/extract")
 async def extract_text(
     file: UploadFile = File(...),
     normalization: Optional[bool] = Form(True, description="Apply text normalization"),
@@ -76,7 +75,7 @@ async def extract_text(
     return success_response(result["data"])
 
 
-@router.post("/extract-with-tags", dependencies=[Depends(verify_bearer_token)])
+@router.post("/extract-with-tags")
 async def extract_text_with_tags(
     file: UploadFile = File(...),
     normalization: Optional[bool] = Form(True, description="Apply text normalization"),

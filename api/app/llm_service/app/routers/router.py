@@ -1,7 +1,6 @@
 from app.services.llms_extraction import ModelExtraction
 from app.errors.error import ROUTE_ERRORS as RO_E
 from fastapi import APIRouter,HTTPException
-from app.middleware.security import verify_bearer_token
 from fastapi import Depends, Body
 from app.logging_config import logging
 from pydantic import BaseModel
@@ -37,12 +36,12 @@ class LLMRequest(BaseModel):
 async def root():
     return {"message-info": "server is up"}
 
-@router.get("/test-integration", dependencies=[Depends(verify_bearer_token)])
+@router.get("/test-integration")
 async def test_integration():
     return {"message": "Integration tests passed"}
 
 
-@router.post('/consume-llm', dependencies=[Depends(verify_bearer_token)])
+@router.post('/consume-llm')
 async def consume_llm(req: LLMRequest = Body(..., media_type="application/json")):
     if not req.text:
         return error_response(

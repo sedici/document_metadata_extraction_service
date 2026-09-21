@@ -2,7 +2,6 @@ from app.service.orchestrator import Orchestrator
 from app.errors.errors import ROUTE_ERRORS as RO_E
 from fastapi import APIRouter,HTTPException,UploadFile,Form,File
 from enum import Enum
-from app.middleware.security import verify_bearer_token
 from fastapi import Depends
 import os
 import requests
@@ -42,7 +41,7 @@ class Type(str, Enum):
 
 
 
-@router.get("/test-integration", dependencies=[Depends(verify_bearer_token)])
+@router.get("/test-integration")
 async def test_integration():
     header_led = {"Authorization": f"Bearer {os.getenv('LLM_LED_TOKEN')}"}
     header_extractor = {"Authorization": f"Bearer {os.getenv('EXTRACTOR_TOKEN')}"}
@@ -68,7 +67,7 @@ async def root():
 
 
 
-@router.post('/upload', dependencies=[Depends(verify_bearer_token)])
+@router.post('/upload')
 async def upload_file(
     file: UploadFile = File(...),
     normalization: Optional[bool] = Form(True),
