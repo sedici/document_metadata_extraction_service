@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://orchestrator:8000")
+ORCHESTRATOR_URL = os.getenv("ORCHESTRATOR_URL", "http://local_orchestrator:8000")
 ORCHESTRATOR_TOKEN = os.getenv("ORCHESTRATOR_TOKEN", "")
 MCP_PORT = int(os.getenv("PORT_MCP_ORCHESTRATOR", 8004))
 

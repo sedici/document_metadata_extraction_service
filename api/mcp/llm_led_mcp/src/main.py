@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_LED_URL = os.getenv("LLM_LED_URL", "http://llm_service_led:8002")
+LLM_LED_URL = os.getenv("LLM_LED_URL", "http://local_llm_service_led:8002")
 LLM_LED_TOKEN = os.getenv("LLM_LED_TOKEN", "")
 MCP_PORT = int(os.getenv("PORT_MCP_LLM_LED", 8006))
 

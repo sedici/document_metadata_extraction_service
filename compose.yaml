@@ -1,0 +1,151 @@
+# =============================================================================
+# Docker Compose - Extracción de Metadatos (SEDICI)
+# =============================================================================
+# Las imágenes de los servicios están alojadas en GitHub Container Registry
+# (GHCR) y son privadas.
+#
+# Antes de ejecutar `docker compose pull` o `docker compose up -d`, autenticarse
+# en GHCR con un Personal Access Token (PAT) con permiso `read:packages`:
+#
+#   export CR_PAT="ghp_tu_token_de_github"
+#   echo "$CR_PAT" | docker login ghcr.io -u TU_USUARIO_GITHUB --password-stdin
+#
+# O usando GitHub CLI (si tenés `gh` instalado y autenticado):
+#   gh auth token | docker login ghcr.io -u TU_USUARIO_GITHUB --password-stdin
+#
+# Para levantar los servicios usando las variables de `api/app/.env`:
+#   docker compose --env-file api/app/.env up -d
+# =============================================================================
+
+services:
+  orchestrator:
+    image: ghcr.io/sedici/document_metadata_extraction_service/api:sha-1a69a8d
+    container_name: local_orchestrator
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_ORCHESTRATOR_API:-9600}:${PORT_ORCHESTRATOR_API:-9600}"
+    environment:
+      - SERVICE_PORT=${PORT_ORCHESTRATOR_API:-9600}
+      - SERVICE_TOKEN=${ORCHESTRATOR_TOKEN}
+      - EXTRACTOR_TOKEN=${EXTRACTOR_TOKEN}
+      - LLM_LED_TOKEN=${LLM_LED_TOKEN}
+      - LLM_DEEPANALYZE_TOKEN=${LLM_DEEPANALYZE_TOKEN}
+      - EXTRACTOR_URL=http://local_extractor_service:${PORT_EXTRACTOR_API:-9601}
+      - LLM_LED_URL=http://local_llm_service_led:${PORT_LLM_LED_API:-9602}
+      - LLM_DEEPANALYZE_URL=http://local_llm_service_qwen:${PORT_LLM_QWEN_API:-9603}
+      - IDENTIFIER_PATH_MODEL=${IDENTIFIER_PATH_MODEL:-models/type_svm_classifier.pkl}
+      - IDENTIFIER_PATH_VECTORIZER=${IDENTIFIER_PATH_VECTORIZER:-models/type_svm_vectorizer.pkl}
+      - IDENTIFIER_PATH_LABEL_ENCODER=${IDENTIFIER_PATH_LABEL_ENCODER:-models/type_svm_label_encoder.pkl}
+      - SUBJECT_IDENTIFIER_PATH_CLASSIFIER=${SUBJECT_IDENTIFIER_PATH_CLASSIFIER:-models/subject_svm_classifier.pkl}
+      - SUBJECT_IDENTIFIER_PATH_VECTORIZER=${SUBJECT_IDENTIFIER_PATH_VECTORIZER:-models/subject_svm_vectorizer.pkl}
+      - SUBJECT_IDENTIFIER_PATH_LABEL_ENCODER=${SUBJECT_IDENTIFIER_PATH_LABEL_ENCODER:-models/subject_svm_label_encoder.pkl}
+      - TFIDF_VECTORIZER_PATH=app/models/tfidf_vectorizer.pkl
+    volumes:
+      - ${MODELS_DIR:-./models}:/service/app/models:ro
+    depends_on:
+      - extractor_service
+      - llm_service_led
+
+  extractor_service:
+    image: ghcr.io/sedici/document_metadata_extraction_service/extractor-service:sha-1a69a8d
+    container_name: local_extractor_service
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_EXTRACTOR_API:-9601}:${PORT_EXTRACTOR_API:-9601}"
+    environment:
+      - SERVICE_PORT=${PORT_EXTRACTOR_API:-9601}
+      - SERVICE_TOKEN=${EXTRACTOR_TOKEN}
+
+  llm_service_led:
+    image: ghcr.io/sedici/document_metadata_extraction_service/llm-service:sha-1a69a8d
+    container_name: local_llm_service_led
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_LLM_LED_API:-9602}:${PORT_LLM_LED_API:-9602}"
+    environment:
+      - SERVICE_PORT=${PORT_LLM_LED_API:-9602}
+      - SERVICE_TOKEN=${LLM_LED_TOKEN}
+      - IS_LOCAL_MODEL=${IS_LOCAL_MODEL1:-True}
+      - IS_OLLAMA_MODEL=${IS_OLLAMA_MODEL1:-False}
+      - MODEL_SELECTED=${MODEL_SELECTED_SERVICE1:-LED}
+      - MODEL_PATH=${MODEL_PATH_SERVICE1:-models/fine-tuned-model-led}
+      - MAX_TOKENS_INPUT=${MAX_TOKENS_INPUT_SERVICE1:-2048}
+      - MAX_TOKENS_OUTPUT=${MAX_TOKENS_OUTPUT_SERVICE1:-512}
+      - TRUNACTION=${TRUNACTION_SERVICE1:-True}
+      - SPECIAL_TOKENS_TREATMENT=${SPECIAL_TOKENS_TREATMENT_SERVICE1:-True}
+      - ERRORS_TREATMENT=${ERRORS_TREATMENT_SERVICE1:-replace}
+      - QUANTIZATION=${QUANTIZATION_SERVICE1:-False}
+    volumes:
+      - ${MODELS_DIR:-./models}:/service/app/models:ro
+
+  llm_service_qwen:
+    image: ghcr.io/sedici/document_metadata_extraction_service/llm-service:sha-1a69a8d
+    container_name: local_llm_service_qwen
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_LLM_QWEN_API:-9603}:${PORT_LLM_QWEN_API:-9603}"
+    environment:
+      - SERVICE_PORT=${PORT_LLM_QWEN_API:-9603}
+      - SERVICE_TOKEN=${LLM_DEEPANALYZE_TOKEN}
+      - IS_LOCAL_MODEL=${IS_LOCAL_MODEL2:-False}
+      - IS_OLLAMA_MODEL=${IS_OLLAMA_MODEL2:-True}
+      - MODEL_SELECTED=${MODEL_SELECTED_SERVICE2:-qwen3:8b}
+      - OLLAMA_HOST_URL=${OLLAMA_HOST_URL:-http://host.docker.internal:11434}
+    profiles:
+      - qwen
+
+  # ---------------------------------------------------------------------------
+  # MCP Servers
+  # ---------------------------------------------------------------------------
+
+  mcp_orchestrator:
+    image: ghcr.io/sedici/document_metadata_extraction_service/mcp-server:sha-1a69a8d
+    container_name: local_mcp_orchestrator
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_MCP_ORCHESTRATOR:-9604}:${PORT_MCP_ORCHESTRATOR:-9604}"
+    environment:
+      - PORT_MCP_ORCHESTRATOR=${PORT_MCP_ORCHESTRATOR:-9604}
+      - ORCHESTRATOR_URL=http://local_orchestrator:${PORT_ORCHESTRATOR_API:-9600}
+      - ORCHESTRATOR_TOKEN=${ORCHESTRATOR_TOKEN}
+    volumes:
+      - ${MCP_DOCUMENTS_DIR:-./documents}:${MCP_DOCUMENTS_CONTAINER_DIR:-/documents}:ro
+    depends_on:
+      - orchestrator
+
+  mcp_extractor:
+    image: ghcr.io/sedici/document_metadata_extraction_service/mcp-extractor:sha-1a69a8d
+    container_name: local_mcp_extractor
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_MCP_EXTRACTOR:-9605}:${PORT_MCP_EXTRACTOR:-9605}"
+    environment:
+      - PORT_MCP_EXTRACTOR=${PORT_MCP_EXTRACTOR:-9605}
+      - EXTRACTOR_URL=http://local_extractor_service:${PORT_EXTRACTOR_API:-9601}
+      - EXTRACTOR_TOKEN=${EXTRACTOR_TOKEN}
+    volumes:
+      - ${MCP_DOCUMENTS_DIR:-./documents}:${MCP_DOCUMENTS_CONTAINER_DIR:-/documents}:ro
+    depends_on:
+      - extractor_service
+
+  mcp_llm_led:
+    image: ghcr.io/sedici/document_metadata_extraction_service/mcp-llm-led:sha-1a69a8d
+    container_name: local_mcp_llm_led
+    env_file:
+      - ./api/app/.env
+    ports:
+      - "${PORT_MCP_LLM_LED:-9606}:${PORT_MCP_LLM_LED:-9606}"
+    environment:
+      - PORT_MCP_LLM_LED=${PORT_MCP_LLM_LED:-9606}
+      - LLM_LED_URL=http://local_llm_service_led:${PORT_LLM_LED_API:-9602}
+      - LLM_LED_TOKEN=${LLM_LED_TOKEN}
+    depends_on:
+      - llm_service_led

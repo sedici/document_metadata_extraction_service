@@ -46,8 +46,8 @@ class Type(str, Enum):
 async def test_integration():
     header_led = {"Authorization": f"Bearer {os.getenv('LLM_LED_TOKEN')}"}
     header_extractor = {"Authorization": f"Bearer {os.getenv('EXTRACTOR_TOKEN')}"}
-    url_extractor = os.getenv("EXTRACTOR_URL")
-    url_led = os.getenv("LLM_LED_URL")
+    url_extractor = os.getenv("EXTRACTOR_URL", "http://local_extractor_service:9601")
+    url_led = os.getenv("LLM_LED_URL", "http://local_llm_service_led:9602")
     response_extractor = requests.get(url_extractor + "/test-integration", headers=header_extractor)
     response_led = requests.get(url_led + "/test-integration", headers=header_led)
     if response_extractor.status_code != 200:
@@ -56,7 +56,7 @@ async def test_integration():
         raise HTTPException(status_code=response_led.status_code, detail=response_led.text)
     if os.getenv("ENABLE_QWEN_SERVICE", "false").lower() == "true":
         header_deepanalyze = {"Authorization": f"Bearer {os.getenv('LLM_DEEPANALYZE_TOKEN')}"}
-        url_deepanalyze = os.getenv("LLM_DEEPANALYZE_URL")
+        url_deepanalyze = os.getenv("LLM_DEEPANALYZE_URL", "http://local_llm_service_qwen:9603")
         response_deepanalyze = requests.get(url_deepanalyze + "/test-integration", headers=header_deepanalyze)
         if response_deepanalyze.status_code != 200:
             raise HTTPException(status_code=response_deepanalyze.status_code, detail=response_deepanalyze.text)

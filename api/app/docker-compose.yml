@@ -4,7 +4,7 @@ services:
   orchestrator:
     build:
       context: ./orchestrator
-    container_name: orchestrator
+    container_name: local_orchestrator
     ports:
       - "${PORT_ORCHESTRATOR_API}:${PORT_ORCHESTRATOR_API}"
     environment:
@@ -13,9 +13,9 @@ services:
       - EXTRACTOR_TOKEN=${EXTRACTOR_TOKEN}
       - LLM_LED_TOKEN=${LLM_LED_TOKEN}
       - LLM_DEEPANALYZE_TOKEN=${LLM_DEEPANALYZE_TOKEN}
-      - EXTRACTOR_URL=http://extractor_service:${PORT_EXTRACTOR_API}
-      - LLM_LED_URL=http://llm_service_led:${PORT_LLM_LED_API}
-      - LLM_DEEPANALYZE_URL=http://llm_service_qwen:${PORT_LLM_QWEN_API}
+      - EXTRACTOR_URL=http://local_extractor_service:${PORT_EXTRACTOR_API}
+      - LLM_LED_URL=http://local_llm_service_led:${PORT_LLM_LED_API}
+      - LLM_DEEPANALYZE_URL=http://local_llm_service_qwen:${PORT_LLM_QWEN_API}
       - IDENTIFIER_PATH_MODEL=${IDENTIFIER_PATH_MODEL}
       - IDENTIFIER_PATH_VECTORIZER=${IDENTIFIER_PATH_VECTORIZER}
       - IDENTIFIER_PATH_LABEL_ENCODER=${IDENTIFIER_PATH_LABEL_ENCODER}
@@ -30,7 +30,7 @@ services:
   extractor_service:
     build:
       context: ./extractor_service
-    container_name: extractor_service
+    container_name: local_extractor_service
     ports:
       - "${PORT_EXTRACTOR_API}:${PORT_EXTRACTOR_API}"
     environment:
@@ -40,7 +40,7 @@ services:
   llm_service_led:
     build:
       context: ./llm_service
-    container_name: llm_service_led
+    container_name: local_llm_service_led
     ports:
       - "${PORT_LLM_LED_API}:${PORT_LLM_LED_API}"
     environment:
@@ -62,7 +62,9 @@ services:
   llm_service_qwen:
     build:
       context: ./llm_service
-    container_name: llm_service_qwen
+    container_name: local_llm_service_qwen
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${PORT_LLM_QWEN_API}:${PORT_LLM_QWEN_API}"
     environment:
@@ -81,41 +83,42 @@ services:
 
   mcp_orchestrator:
     build:
-      context: ../mcp/orchestrator_mcp
-    container_name: mcp_orchestrator
+      context: ./mcp/orchestrator_mcp
+    container_name: local_mcp_orchestrator
     ports:
       - "${PORT_MCP_ORCHESTRATOR}:${PORT_MCP_ORCHESTRATOR}"
     environment:
       - PORT_MCP_ORCHESTRATOR=${PORT_MCP_ORCHESTRATOR}
-      - ORCHESTRATOR_URL=http://orchestrator:${PORT_ORCHESTRATOR_API}
+      - ORCHESTRATOR_URL=http://local_orchestrator:${PORT_ORCHESTRATOR_API}
       - ORCHESTRATOR_TOKEN=${ORCHESTRATOR_TOKEN}
     volumes:
-      - ${MCP_DOCUMENTS_DIR:-./documents}:${MCP_DOCUMENTS_CONTAINER_DIR:-/documents}:ro
+      - /home/santi/Documentos/LangGraph/Multi-Services Project/MCPs/MinIO MCP/Downloads:/home/santi/Documentos/LangGraph/Multi-Services Project/MCPs/MinIO MCP/Downloads:ro
+      - /home/santi/Documentos/LangGraph/Modulo-Marta/mcps/minio_mcp/Downloads:/home/santi/Documentos/LangGraph/Modulo-Marta/mcps/minio_mcp/Downloads:ro
     depends_on:
       - orchestrator
 
   mcp_extractor:
     build:
-      context: ../mcp/extractor_mcp
-    container_name: mcp_extractor
+      context: ./mcp/extractor_mcp
+    container_name: local_mcp_extractor
     ports:
       - "${PORT_MCP_EXTRACTOR}:${PORT_MCP_EXTRACTOR}"
     environment:
       - PORT_MCP_EXTRACTOR=${PORT_MCP_EXTRACTOR}
-      - EXTRACTOR_URL=http://extractor_service:${PORT_EXTRACTOR_API}
+      - EXTRACTOR_URL=http://local_extractor_service:${PORT_EXTRACTOR_API}
       - EXTRACTOR_TOKEN=${EXTRACTOR_TOKEN}
     depends_on:
       - extractor_service
 
   mcp_llm_led:
     build:
-      context: ../mcp/llm_led_mcp
-    container_name: mcp_llm_led
+      context: ./mcp/llm_led_mcp
+    container_name: local_mcp_llm_led
     ports:
       - "${PORT_MCP_LLM_LED}:${PORT_MCP_LLM_LED}"
     environment:
       - PORT_MCP_LLM_LED=${PORT_MCP_LLM_LED}
-      - LLM_LED_URL=http://llm_service_led:${PORT_LLM_LED_API}
+      - LLM_LED_URL=http://local_llm_service_led:${PORT_LLM_LED_API}
       - LLM_LED_TOKEN=${LLM_LED_TOKEN}
     depends_on:
       - llm_service_led

@@ -9,7 +9,8 @@ class TypeStrategy(ABC):
     def __init__(self):
         self.logger = logging.getLogger(__name__)
         load_dotenv()
-        self.llm_service_url = os.getenv("LLM_LED_URL") + "/consume-llm"
+        base_url = os.getenv("LLM_LED_URL", "http://local_llm_service_led:9602")
+        self.llm_service_url = f"{base_url.rstrip('/')}/consume-llm"
         self.llm_service_api_key = os.getenv("LLM_LED_TOKEN")
 
     def consume_llm(self, api_key: str, input: str, url: str) -> Tuple[dict, Optional[int]]:

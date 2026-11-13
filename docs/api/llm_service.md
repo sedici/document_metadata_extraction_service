@@ -172,7 +172,7 @@ The path is configured via `MODEL_PATH` environment variable.
 | `IS_LOCAL_MODEL2` | `false` | Load model locally |
 | `IS_OLLAMA_MODEL2` | `true` | Use Ollama |
 | `MODEL_SELECTED_SERVICE2` | `QWEN` | Model name |
-| `OLLAMA_HOST_URL` | `http://localhost:11434` | Ollama server URL |
+| `OLLAMA_HOST_URL` | `http://host.docker.internal:11434` | Ollama server URL |
 
 ## Requirements
 

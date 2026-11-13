@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-EXTRACTOR_URL = os.getenv("EXTRACTOR_URL", "http://extractor_service:8001")
+EXTRACTOR_URL = os.getenv("EXTRACTOR_URL", "http://local_extractor_service:8001")
 EXTRACTOR_TOKEN = os.getenv("EXTRACTOR_TOKEN", "")
 MCP_PORT = int(os.getenv("PORT_MCP_EXTRACTOR", 8005))
 

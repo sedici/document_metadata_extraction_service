@@ -129,7 +129,7 @@ All variables are set in the root `.env` file. Below is the complete list:
 | `IS_LOCAL_MODEL2` | `false` | Use local model |
 | `IS_OLLAMA_MODEL2` | `true` | Use Ollama-hosted model |
 | `MODEL_SELECTED_SERVICE2` | `qwen3:8b` | Model name (Ollama model tag) |
-| `OLLAMA_HOST_URL` | `http://localhost:11434` | Ollama server URL |
+| `OLLAMA_HOST_URL` | `http://host.docker.internal:11434` | Ollama server URL |
 
 ## Docker Compose Structure
 

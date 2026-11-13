@@ -54,7 +54,7 @@ class OllamaStrategy(LLMStrategy):
     def __init__(self, model, host_url=None):
         super().__init__()
         self.model = model
-        clean_host = host_url.strip() if host_url else "http://localhost:11434"
+        clean_host = host_url.strip() if host_url else "http://host.docker.internal:11434"
         self.logger.info(f"Ollama host: {clean_host}")
         self.client = Client(host=clean_host)
 

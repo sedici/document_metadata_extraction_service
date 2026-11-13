@@ -15,9 +15,9 @@ import re
 class Orchestrator:
     def __init__(self):
         load_dotenv()
-        self.extractor_service_url = os.getenv("EXTRACTOR_URL")
+        self.extractor_service_url = os.getenv("EXTRACTOR_URL", "http://local_extractor_service:9601")
         self.extractor_service_api_key = os.getenv("EXTRACTOR_TOKEN")
-        self.llm_deepanalyze_url = os.getenv("LLM_DEEPANALYZE_URL")
+        self.llm_deepanalyze_url = os.getenv("LLM_DEEPANALYZE_URL", "http://local_llm_service_qwen:9603")
         self.llm_deepanalyze_api_key = os.getenv("LLM_DEEPANALYZE_TOKEN")
         self.logger = logging.getLogger(__name__)
         self.type_identifier = TypeIdentifier(
@@ -324,19 +324,26 @@ class Orchestrator:
         input = f"""{PROMPT_DEEPANALYZE}{fields_str}[FIN METADATOS A VALIDAR]```
         [TEXTO]: {text} [FIN TEXTO]"""
 
-        response_llm = requests.post(
-            self.llm_deepanalyze_url + "/consume-llm",
-            headers=headers,
-            json={"text": input}
-        )
+        try:
+            response_llm = requests.post(
+                self.llm_deepanalyze_url + "/consume-llm",
+                headers=headers,
+                json={"text": input},
+                timeout=60,
+            )
 
-        response_json = response_llm.json()
+            response_json = response_llm.json()
 
-        if response_llm.status_code != 200:
-            self.logger.error(f"LLM error: {response_json['error']}")
-            return response_json, response_json["error"]["code"]
+            if response_llm.status_code != 200:
+                self.logger.error(f"LLM error: {response_json.get('error')}")
+                return response_json, response_json.get("error", {}).get("code", response_llm.status_code)
 
-        return response_json["data"], None        
+            return response_json["data"], None
+        except Exception as e:
+            self.logger.error(f"Failed to reach DeepAnalyze service at {self.llm_deepanalyze_url}: {e}")
+            return {
+                "error": f"DeepAnalyze service unreachable ({self.llm_deepanalyze_url}). ¿Está corriendo el contenedor con '--profile qwen'?: {e}"
+            }, 503        
 
     @staticmethod
     def _get_file_payload(file: UploadFile)  -> Tuple[dict, Optional[int]]:
@@ -418,7 +425,11 @@ class Orchestrator:
             metadata["type"] = dc_type
             metadata["subject"] = subject
             if error is None and deepanalyze:
-                metadata, error = self.call_deepanalyze(self._shorten_text(extracted_text_with_metadata), metadata)
+                analyzed_metadata, analyze_err = self.call_deepanalyze(self._shorten_text(extracted_text_with_metadata), metadata)
+                if analyze_err is not None:
+                    self.logger.warning(f"DeepAnalyze failed ({analyze_err}), keeping base extracted metadata from LLM")
+                else:
+                    metadata = analyzed_metadata
             
             # Clean honorific titles from name fields before returning
             if error is None:
